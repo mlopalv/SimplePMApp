@@ -23,6 +23,7 @@ Then open http://localhost:3000. The database is created automatically at `data/
 | `npm test` | Unit, API and component tests |
 | `npm run test:e2e` | End-to-end tests in Microsoft Edge (uses a separate, temporary database) |
 | `npm run test:all` | All of the above |
+| `npm run qa:report -- F1` | Runs all tests and writes the QA report `docs/testing/F1-qa-report.md` (every test, its result and the acceptance criteria it covers) |
 
 ## Settings
 | Variable | Default | Meaning |
@@ -43,4 +44,10 @@ docs/      Feature acceptance criteria and manual test checklists
 ```
 
 ## How features are delivered
-Each feature has acceptance criteria in `docs/features/`, automated tests, and a manual checklist in `docs/testing/`. A feature is committed only after the tests pass and the manual checklist is signed off.
+Each feature has:
+1. acceptance criteria in `docs/features/F<n>-*.md`;
+2. automated tests whose names mention the criteria they cover, e.g. `(F1-3)`;
+3. a QA report, `docs/testing/F<n>-qa-report.md`, generated with `npm run qa:report -- F<n>`;
+4. a manual checklist with sign-off, `docs/testing/F<n>-manual-checklist.md`.
+
+A feature is committed and tagged only after the QA report passes and the manual checklist is signed off.

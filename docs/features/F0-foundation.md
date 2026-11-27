@@ -22,7 +22,7 @@
 | F0-6 | If the server can't be reached, the footer shows "Server not reachable" in red. | Component test |
 | F0-7 | `formatDate('2026-11-22')` → `22-Nov, 2026`; empty or invalid input → empty string. `formatUsd(96512.75)` → `$96,512.75`. | Unit tests |
 | F0-8 | Migrations run in file-name order, each in a transaction; a failing migration is rolled back and stops the start-up with a clear error. | Unit tests |
-| F0-9 | `npm test` runs all unit/API/component tests; `npm run test:e2e` runs the browser tests. Both pass. | QA run |
+| F0-9 | `npm test` runs all unit/API/component tests; `npm run test:e2e` runs the browser tests. Both pass. | QA run ([F0-qa-report.md](../testing/F0-qa-report.md)) |
 | F0-10 | `npm run dev` starts the server and the Vite dev server with live reload (http://localhost:5173). | Manual |
 
 ## Out of scope

@@ -8,6 +8,7 @@ data/*.db-*
 
 # Test output
 e2e/.tmp/
+.qa-tmp/
 test-results/
 playwright-report/
 
