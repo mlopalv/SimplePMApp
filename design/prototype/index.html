@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PM App Prototype</title>
+<link rel="stylesheet" href="styles.css?v=1.4">
+<!-- Styles shared by the timeline and the status report; copied into exported HTML files -->
+<style id="report-css">
+  /* ---- Timeline (own component: static SVG bars + activity column on the left) ---- */
+  .tl-wrap { display: flex; border: 1px solid #d9dee5; border-radius: 6px; background: #fff; font: 12px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1f2933; }
+  .tl-bars { flex: 1 1 auto; min-width: 0; overflow-x: auto; }
+  .tl-bars svg { display: block; }
+  .tl-side { flex: 0 0 auto; max-width: 60%; overflow-x: auto; border-right: 2px solid #d9dee5; }
+  .tl-side table { border-collapse: collapse; white-space: nowrap; }
+  .tl-side th, .tl-side td { height: 30px; padding: 0 8px; border-bottom: 1px solid #edf0f3; text-align: left; font-size: 12px; box-sizing: border-box; }
+  .tl-side th { height: 44px; font-size: 11px; text-transform: uppercase; letter-spacing: .03em; color: #616e7c; background: #f8fafc; border-bottom: 1px solid #d9dee5; }
+  .tl-side tr:nth-child(even) td { background: #fafbfc; }
+  .tl-side .ms-list { color: #616e7c; font-size: 11px; }
+  .tl-hdr { fill: #f8fafc; }
+  .tl-hdr-line { stroke: #d9dee5; }
+  .tl-grid { stroke: #edf0f3; }
+  .tl-grid.major { stroke: #d9dee5; }
+  .tl-lbl { fill: #616e7c; font-size: 11px; }
+  .tl-lbl.major { fill: #1f2933; font-weight: 600; }
+  .tl-row.alt { fill: #fafbfc; }
+  .tl-bar { rx: 3; ry: 3; }
+  .tl-bar.GRAY { fill: #9aa5b1; } .tl-bar.GREEN { fill: #2e9d5b; } .tl-bar.YELLOW { fill: #e0b100; } .tl-bar.RED { fill: #d64545; } .tl-bar.BLUE { fill: #1e4f91; }
+  .tl-ms { stroke: #fff; stroke-width: 1.5; }
+  .tl-ms-lbl { font-size: 11px; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+  .tl-today { stroke: #2f6fde; stroke-width: 2; stroke-dasharray: 5 3; }
+  .tl-today-lbl { fill: #2f6fde; font-size: 10px; font-weight: 700; }
+  .tl-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  .tl-dot.GRAY { background: #9aa5b1; } .tl-dot.GREEN { background: #2e9d5b; } .tl-dot.YELLOW { background: #e0b100; } .tl-dot.RED { background: #d64545; } .tl-dot.BLUE { background: #1e4f91; }
+  .tl-empty { padding: 16px; text-align: center; color: #616e7c; border: 1px dashed #d9dee5; border-radius: 6px; }
+
+  /* ---- Status report ---- */
+  .report { background: #fff; color: #1f2933; max-width: 1100px; margin: 0 auto; padding: 28px 32px; border: 1px solid #d9dee5; border-radius: 8px; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .report h1 { font-size: 22px; margin: 0; }
+  .report h2 { font-size: 16px; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #e4e7eb; }
+  .report .meta { color: #616e7c; margin: 2px 0 0; }
+  .report .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+  .report .status-box { text-align: center; }
+  .report .status-box .lbl { font-size: 12px; color: #616e7c; margin-top: 4px; font-weight: 600; }
+  .report .traffic { display: inline-flex; gap: 6px; background: #1f2933; padding: 6px 8px; border-radius: 14px; }
+  .report .traffic span { width: 20px; height: 20px; border-radius: 50%; background: #3e4c59; display: inline-block; }
+  .report .traffic .on.RED { background: #d64545; } .report .traffic .on.YELLOW { background: #e0b100; } .report .traffic .on.GREEN { background: #2e9d5b; }
+  .report .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-top: 14px; }
+  .report .facts div { background: #f4f6f9; border-radius: 6px; padding: 8px 10px; }
+  .report .facts b { display: block; font-size: 11px; text-transform: uppercase; color: #616e7c; letter-spacing: .03em; }
+  .report .text-block { white-space: pre-wrap; }
+  .report .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+  .report table.data { border-collapse: collapse; width: 100%; font-size: 13px; }
+  .report table.data th, .report table.data td { text-align: left; padding: 5px 6px; border-bottom: 1px solid #e4e7eb; vertical-align: top; }
+  .report table.data th { font-size: 11px; text-transform: uppercase; color: #616e7c; background: #f8fafc; }
+  .report .footer { margin-top: 24px; font-size: 11px; color: #9aa5b1; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  @media (max-width: 640px) { .report { padding: 16px; } .report .cols { grid-template-columns: 1fr; } }
+  @media print {
+    .report { border: none; padding: 0; max-width: none; }
+    .tl-bars, .tl-side { overflow: visible; }
+    .tl-wrap { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="topbar no-print">
+  <span class="brand" onclick="location.hash='#/projects'">Simple PM</span>
+  <span class="proto-tag">PROTOTYPE v1.4</span>
+  <span class="spacer"></span>
+  <button class="small" id="reset-btn" title="Restore the sample data">Reset demo data</button>
+</div>
+<main id="app"></main>
+<div id="modal-root"></div>
+<script src="app.js?v=1.4"></script>
+</body>
+</html>

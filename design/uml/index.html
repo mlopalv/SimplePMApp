@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PM App UML Design</title>
+<style>
+  :root { --bg:#f7f8fa; --card:#fff; --text:#1f2933; --muted:#616e7c; --border:#d9dee5; --accent:#2f6fde; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { background:#1f2933; color:#fff; padding:20px 24px; }
+  header h1 { margin:0; font-size:22px; }
+  header p { margin:4px 0 0; color:#cbd2d9; }
+  nav { position:sticky; top:0; background:var(--card); border-bottom:1px solid var(--border); padding:8px 24px; display:flex; gap:16px; flex-wrap:wrap; z-index:2; }
+  nav a { color:var(--accent); text-decoration:none; font-size:14px; }
+  main { max-width:1200px; margin:0 auto; padding:16px; }
+  section { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:16px 20px; margin:16px 0; }
+  h2 { margin:0 0 4px; font-size:18px; }
+  h3 { margin:14px 0 4px; font-size:15px; }
+  .lead { color:var(--muted); margin:0 0 12px; }
+  .mermaid { overflow-x:auto; text-align:center; }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th, td { border:1px solid var(--border); padding:6px 8px; text-align:left; vertical-align:top; }
+  th { background:#f0f3f7; }
+  code { background:#f0f3f7; padding:1px 4px; border-radius:3px; }
+  ol li, ul li { margin:3px 0; }
+  .new { background:#fff3c4; color:#8d6b00; font-size:11px; font-weight:700; padding:1px 6px; border-radius:8px; vertical-align:1px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Simple Project Management App: UML Design</h1>
+  <p>Version 0.6 (based on Features v1.4), 25-Nov, 2026. Stack: React + Vite / Node.js + Express / SQLite</p>
+</header>
+<nav>
+  <a href="#arch">1. Architecture</a>
+  <a href="#domain">2. Domain classes</a>
+  <a href="#erd">3. Database (ERD)</a>
+  <a href="#rules">4. Business rules</a>
+  <a href="#states">5. State diagrams</a>
+  <a href="#seq">6. Sequences</a>
+  <a href="#api">7. REST API</a>
+  <a href="#questions">8. Decisions and open questions</a>
+</nav>
+<main>
+
+<section id="arch">
+  <h2>1. Architecture (component diagram)</h2>
+  <p class="lead">Everything runs locally. The browser talks to a small REST API, which stores data in a single SQLite file. The timeline is our own component <span class="new">v0.3</span>: no third-party Gantt library offered the activity column on the left, the blue today line and a static copy for reports.</p>
+<pre class="mermaid">
+flowchart LR
+  subgraph Browser["Browser (React SPA, built with Vite)"]
+    UI["Pages and forms<br/>Projects, Milestones, Activities,<br/>Risks, Issues, Follow-ups, Reports"]
+    TL["Timeline component (own)<br/>SVG bars + activity column<br/>scales: Day / Week / Month / Year"]
+    APIc["API client (fetch)"]
+    UI --> TL
+    UI --> APIc
+  end
+  subgraph Server["Node.js + Express (localhost:3000)"]
+    R["Routes / Controllers<br/>(REST, JSON)"]
+    V["Validation<br/>(zod schemas)"]
+    S["Services<br/>(business rules)"]
+    SN["Snapshot builder"]
+    RP["Repositories<br/>(SQL)"]
+    EX["Report renderer<br/>HTML (timeline as static SVG)"]
+    R --> V --> S --> RP
+    S --> SN
+    S --> EX
+  end
+  DB[("SQLite file<br/>data/pm.db")]
+  APIc -- "HTTP / JSON" --> R
+  RP -- "better-sqlite3" --> DB
+</pre>
+</section>
+
+<section id="domain">
+  <h2>2. Domain model (class diagram)</h2>
+  <p class="lead">A Project owns its activities, milestones, risks, issues and follow-ups. Project dates are no longer typed in: they are calculated from the activities (<code>/</code> = derived). Each follow-up stores a frozen snapshot, and its report is built from that snapshot.</p>
+<pre class="mermaid">
+classDiagram
+  direction LR
+  class Project {
+    +int id
+    +string name
+    +string scopeDescription
+    +decimal budgetBaselineUsd
+    +decimal budgetExecutedUsd
+    +/date plannedStartDate()
+    +/date plannedEndDate()
+    +/date actualEndDate()
+    +/decimal budgetUsedPercent()
+  }
+  class Activity {
+    +int id
+    +int projectId
+    +string name
+    +string owner
+    +date startDate
+    +date endDate
+    +date actualEndDate
+    +ActivityStatus status
+    +RagColor color
+  }
+  class Milestone {
+    +int id
+    +int projectId
+    +int activityId
+    +string name
+    +date date
+    +MilestoneColor color
+  }
+  class Risk {
+    +int id
+    +int projectId
+    +string description
+    +string owner
+    +Level impact
+    +Level probability
+    +RiskAction action
+    +OpenClosed status
+    +date openDate
+    +date closingDate
+  }
+  class Issue {
+    +int id
+    +int projectId
+    +int riskId
+    +string description
+    +string owner
+    +OpenClosed status
+    +date openDate
+    +date closingDate
+  }
+  class FollowUp {
+    +int id
+    +int projectId
+    +date date
+    +RagStatus overallStatus
+    +string statusSummary
+    +string progress
+    +string nextSteps
+    +Snapshot snapshot
+  }
+  class Snapshot {
+    &lt;&lt;value object, stored as JSON&gt;&gt;
+    +datetime takenAt
+    +ProjectFacts project
+    +Activity[] activities
+    +Milestone[] milestones
+    +Risk[] risks
+    +Issue[] issues
+  }
+  class Report {
+    &lt;&lt;generated on demand&gt;&gt;
+    +FollowUp followUp
+    +bool includeTimeline
+    +TimelineScale scale
+    +fileName() string
+    +toHtml() string
+  }
+  class ActivityStatus {
+    &lt;&lt;enumeration&gt;&gt;
+    NOT_STARTED
+    IN_PROGRESS
+    COMPLETED
+  }
+  class RagColor {
+    &lt;&lt;enumeration&gt;&gt;
+    GRAY
+    GREEN
+    YELLOW
+    RED
+    BLUE
+  }
+  class RagStatus {
+    &lt;&lt;enumeration&gt;&gt;
+    GREEN
+    YELLOW
+    RED
+  }
+  class Level {
+    &lt;&lt;enumeration&gt;&gt;
+    HIGH
+    MEDIUM
+    LOW
+  }
+  class RiskAction {
+    &lt;&lt;enumeration&gt;&gt;
+    MITIGATE
+    AVOID
+    TRANSFER
+    ACCEPT
+    ESCALATE
+  }
+  class OpenClosed {
+    &lt;&lt;enumeration&gt;&gt;
+    OPEN
+    CLOSED
+  }
+  Project "1" *-- "0..*" Activity
+  Project "1" *-- "0..*" Milestone
+  Project "1" *-- "0..*" Risk
+  Project "1" *-- "0..*" Issue
+  Project "1" *-- "0..*" FollowUp
+  Activity "1" o-- "0..*" Milestone : marks
+  Risk "0..1" <-- "0..*" Issue : optional link
+  FollowUp "0..*" --> "0..*" Risk : selects (open only)
+  FollowUp "0..*" --> "0..*" Issue : selects (open only)
+  FollowUp "1" *-- "1" Snapshot : frozen copy
+  Report ..> FollowUp : built from snapshot
+  Activity ..> ActivityStatus
+  Activity ..> RagColor
+  FollowUp ..> RagStatus
+  Risk ..> Level
+  Risk ..> RiskAction
+</pre>
+</section>
+
+<section id="erd">
+  <h2>3. Database (entity-relationship diagram)</h2>
+  <p class="lead">SQLite tables. Dates are stored as ISO <code>YYYY-MM-DD</code> and shown in the UI as <code>dd-Mmm, yyyy</code> (e.g. 22-Nov, 2026). USD amounts are stored in cents (integers) to avoid rounding errors and shown with 2 decimals. Project dates are calculated by a query, so the project table has no date columns.</p>
+<pre class="mermaid">
+erDiagram
+  PROJECT ||--o{ ACTIVITY : has
+  PROJECT ||--o{ MILESTONE : has
+  PROJECT ||--o{ RISK : has
+  PROJECT ||--o{ ISSUE : has
+  PROJECT ||--o{ FOLLOW_UP : has
+  ACTIVITY ||--o{ MILESTONE : marks
+  RISK |o--o{ ISSUE : "optional link"
+  FOLLOW_UP ||--o{ FOLLOW_UP_RISK : selects
+  RISK ||--o{ FOLLOW_UP_RISK : "selected in"
+  FOLLOW_UP ||--o{ FOLLOW_UP_ISSUE : selects
+  ISSUE ||--o{ FOLLOW_UP_ISSUE : "selected in"
+
+  PROJECT {
+    int id PK
+    text name
+    text scope_description
+    int budget_baseline_cents
+    int budget_executed_cents
+    text created_at
+    text updated_at
+  }
+  ACTIVITY {
+    int id PK
+    int project_id FK
+    text name
+    text owner
+    text start_date
+    text end_date
+    text actual_end_date "nullable"
+    text status "NOT_STARTED, IN_PROGRESS, COMPLETED"
+    text color "GRAY, GREEN, YELLOW, RED, BLUE"
+  }
+  MILESTONE {
+    int id PK
+    int project_id FK
+    int activity_id FK
+    text name
+    text date "within activity start..end"
+    text color
+  }
+  RISK {
+    int id PK
+    int project_id FK
+    text description
+    text owner
+    text impact "HIGH, MEDIUM, LOW"
+    text probability "HIGH, MEDIUM, LOW"
+    text action "MITIGATE, AVOID, TRANSFER, ACCEPT, ESCALATE"
+    text status "OPEN, CLOSED"
+    text open_date
+    text closing_date "nullable"
+  }
+  ISSUE {
+    int id PK
+    int project_id FK
+    int risk_id FK "nullable"
+    text description
+    text owner
+    text status "OPEN, CLOSED"
+    text open_date
+    text closing_date "nullable"
+  }
+  FOLLOW_UP {
+    int id PK
+    int project_id FK
+    text date
+    text overall_status "GREEN, YELLOW, RED"
+    text status_summary
+    text progress
+    text next_steps
+    text snapshot_json "frozen report data"
+    text snapshot_taken_at
+  }
+  FOLLOW_UP_RISK {
+    int follow_up_id FK
+    int risk_id FK
+  }
+  FOLLOW_UP_ISSUE {
+    int follow_up_id FK
+    int issue_id FK
+  }
+</pre>
+</section>
+
+<section id="rules">
+  <h2>4. Business rules</h2>
+  <table>
+    <tr><th>Area</th><th>Rule</th></tr>
+    <tr><td>Project dates</td><td><b>Planned start</b> = earliest activity start. <b>Planned finish</b> = latest activity end. <b>Actual finish</b> = latest activity actual end date, shown only when <i>all</i> activities are Completed. A project with no activities shows "-".</td></tr>
+    <tr><td>Budget</td><td>USD with 2 decimals, never negative. Budget used % = executed ÷ baseline.</td></tr>
+    <tr><td>Activity</td><td>End date ≥ start date. Actual end date is required when the status is Completed. The color is always set by hand, for every status: Gray (not started), Green (on plan), Yellow (at risk), Red (delayed), Blue (completed). New activities default to Gray. Blue can only be chosen when the status is Completed; a completed activity may still be shown in another color (e.g. Yellow if it finished late).</td></tr>
+    <tr><td>Milestone</td><td>Must belong to an activity of the same project, and its date must fall within that activity's start and end dates. Changing an activity's dates so that one of its milestones would fall outside them is blocked, and the message names those milestones.</td></tr>
+    <tr><td>Risk / Issue</td><td>Closing date ≥ open date. A closing date is required when the status is Closed. An issue may optionally be linked to a risk of the same project.</td></tr>
+    <tr><td>Follow-up</td><td>The overall status is set by hand. Only <b>open</b> risks and issues can be selected. Saving a new follow-up stores a <b>snapshot</b> of everything the report shows: budget, activities, milestones, and the selected risks and issues. The snapshot is <b>never changed</b> afterwards: no retake and no manual edits. A follow-up's own fields stay editable: date, overall status, status summary, progress, next steps, and the selected risks and issues. A risk or issue added later is copied into the snapshot at that moment; one removed is dropped from it.</td></tr>
+    <tr><td>Report</td><td>Built from a follow-up's snapshot. You choose before generating whether to include the timeline (and its scale). Activities are always included. Export file name: <code>&lt;Project Name&gt;-StatusReport-&lt;YYYY-MM-DD&gt;.html</code> (or .pdf), where the date is the follow-up date and characters that Windows doesn't allow in file names are replaced with "_".</td></tr>
+    <tr><td>Timeline</td><td>View-only. Shown on demand, it redraws immediately when activities change, and offers Day / Week / Month / Year scales. Milestones are diamonds in their own color on their activity's row. A <b>blue vertical dashed line</b> marks today (dashed so it is not confused with blue completed bars or blue milestones). An activity column (name, owner, start, end, status) sits <b>to the left</b> of the bars.</td></tr>
+    <tr><td>Delete</td><td>Deleting a project deletes everything in it, after a confirmation. Deletion is blocked for:
+      <ul>
+        <li>a risk that issues or follow-ups use;</li>
+        <li>an issue that follow-ups use;</li>
+        <li>an activity that has milestones.</li>
+      </ul>
+      Snapshots keep their own copies, so old reports never break.</td></tr>
+  </table>
+</section>
+
+<section id="states">
+  <h2>5. State diagrams</h2>
+<pre class="mermaid">
+stateDiagram-v2
+  direction LR
+  state "Activity status (color is independent and manual)" as A {
+    [*] --> NotStarted
+    NotStarted --> InProgress : work starts
+    InProgress --> Completed : actual end date set
+    Completed --> InProgress : reopened
+    NotStarted --> Completed
+  }
+</pre>
+<pre class="mermaid">
+stateDiagram-v2
+  direction LR
+  state "Risk / Issue status" as R {
+    [*] --> Open : open date set
+    Open --> Closed : closing date set
+    Closed --> Open : reopened (closing date cleared)
+  }
+</pre>
+</section>
+
+<section id="seq">
+  <h2>6. Sequences</h2>
+  <h3>6.1 Create a follow-up (with snapshot)</h3>
+<pre class="mermaid">
+sequenceDiagram
+  actor U as User
+  participant UI as React UI
+  participant API as Express API
+  participant S as FollowUpService
+  participant SN as SnapshotBuilder
+  participant DB as SQLite
+
+  U->>UI: Open project, then "New follow-up"
+  UI->>API: GET /api/projects/7/risks?status=OPEN and /issues?status=OPEN
+  API-->>UI: open risks and issues only
+  U->>UI: Set status, texts, pick risks and issues, Save
+  UI->>API: POST /api/projects/7/follow-ups
+  API->>S: validate (selected items must be open and belong to project 7)
+  S->>SN: build(project 7, riskIds, issueIds)
+  SN->>DB: SELECT project, activities, milestones, selected risks and issues
+  SN-->>S: snapshot JSON (project facts, activities, milestones, risks, issues)
+  S->>DB: INSERT follow_up (with snapshot_json) + links (one transaction)
+  API-->>UI: 201 Created (id 31)
+</pre>
+  <h3>6.2 Generate and export a report</h3>
+<pre class="mermaid">
+sequenceDiagram
+  actor U as User
+  participant UI as React UI
+  participant API as Express API
+  participant X as ReportRenderer
+  participant DB as SQLite
+
+  U->>UI: "Report" on follow-up 31
+  UI-->>U: Options: include timeline? scale?
+  U->>UI: Include timeline = yes, scale = Month, Generate
+  UI->>API: GET /api/follow-ups/31/report?timeline=true&scale=Month
+  API->>DB: SELECT follow_up 31 (snapshot_json)
+  API->>X: render(snapshot, options)
+  X-->>API: HTML (timeline as static SVG, no scripts)
+  API-->>UI: report HTML
+  U->>UI: Export HTML
+  UI-->>U: download "CRM Migration-StatusReport-2026-11-20.html"
+  U->>UI: Print / Save as PDF
+  UI-->>U: browser print dialog, file name preset to the same name
+</pre>
+</section>
+
+<section id="api">
+  <h2>7. REST API (draft)</h2>
+  <table>
+    <tr><th>Resource</th><th>Endpoints</th></tr>
+    <tr><td>Projects</td><td><code>GET/POST /api/projects</code> · <code>GET/PUT/DELETE /api/projects/:id</code> (responses include the calculated dates)</td></tr>
+    <tr><td>Activities</td><td><code>GET/POST /api/projects/:id/activities</code> · <code>PUT/DELETE /api/activities/:id</code></td></tr>
+    <tr><td>Milestones</td><td><code>GET/POST /api/projects/:id/milestones</code> · <code>PUT/DELETE /api/milestones/:id</code></td></tr>
+    <tr><td>Risks</td><td><code>GET/POST /api/projects/:id/risks[?status=OPEN]</code> · <code>PUT/DELETE /api/risks/:id</code></td></tr>
+    <tr><td>Issues</td><td><code>GET/POST /api/projects/:id/issues[?status=OPEN]</code> · <code>PUT/DELETE /api/issues/:id</code></td></tr>
+    <tr><td>Follow-ups</td><td><code>GET/POST /api/projects/:id/follow-ups</code> · <code>GET/PUT/DELETE /api/follow-ups/:id</code></td></tr>
+    <tr><td>Reports</td><td><code>GET /api/follow-ups/:id/report?timeline=true|false&amp;scale=Day|Week|Month|Year</code></td></tr>
+  </table>
+</section>
+
+<section id="questions">
+  <h2>8. Decisions and open questions</h2>
+  <h3>Confirmed in Features v1.3</h3>
+  <ul>
+    <li><b>Project actual finish</b> = latest activity actual end date, shown only when all activities are Completed.</li>
+    <li><b>Activity date changes</b> that would leave a milestone outside the activity's dates are blocked, and the message names those milestones.</li>
+    <li><b>Snapshot</b> freezes everything the report shows: budget, activities, milestones, and the selected risks and issues.</li>
+    <li><b>Snapshot is read-only</b>: it is never retaken or edited. Only the follow-up's own fields can be edited (Features v1.4).</li>
+    <li><b>Blue activity color</b> for completed activities (Features v1.4).</li>
+    <li><b>Export file name:</b> <code>Project Name-StatusReport-&lt;follow-up date YYYY-MM-DD&gt;</code>.</li>
+    <li><b>Timeline activity column</b> is on the <b>left</b> of the bars.</li>
+  </ul>
+  <h3>Still open</h3>
+  <p>None. Requirements are complete for version 1.</p>
+  <h3>Working assumptions (change any time)</h3>
+  <ul>
+    <li>A snapshot records the project as it is <i>when the follow-up is saved</i>, even if the follow-up's date is in the past.</li>
+    <li>When a follow-up is edited to add a risk or issue, that item is copied into the snapshot as it is at that moment. Items already in the snapshot keep their frozen copy.</li>
+    <li>Changing a follow-up's date doesn't change its snapshot (it still shows the data from when the follow-up was first saved). The export file name uses the new date.</li>
+    <li>In a report, the blue "today" line marks the day the snapshot was taken.</li>
+  </ul>
+</section>
+
+</main>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true, theme: 'default', securityLevel: 'loose' });</script>
+</body>
+</html>
