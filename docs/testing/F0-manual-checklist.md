@@ -36,4 +36,4 @@ Open http://localhost:3000.
 - [X] `npm test` passes: 3 groups (shared 8, server 17, client 4 tests), all green.
 - [X] `npm run test:e2e` runs Edge in the background (no window) and reports **6 passed**.
 
-**Sign-off:** ☐ Feature 0 accepted. Date: 27-Nov, 2026
+**Sign-off:** ✅ Feature 0 accepted. Date: 27-Nov, 2026 (Mauricio López)

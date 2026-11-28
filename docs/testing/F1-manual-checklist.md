@@ -44,6 +44,6 @@ These steps create projects in your real database (`data\pm.db`); the last secti
 - [X] Delete CRM Migration v2 too, if you want an empty database again.
 
 ## 10. Automated tests
-- [ ] `npm run qa:report -- F1` ends with **PASS**, and `docs\testing\F1-qa-report.md` shows every criterion ✅ or "Manual checklist".
+- [X] `npm run qa:report -- F1` ends with **PASS**, and `docs\testing\F1-qa-report.md` shows every criterion ✅ or "Manual checklist".
 
-**Sign-off:** ☐ Feature 1 accepted. Date: 26-Nov, 2026 (Mauricio López)
+**Sign-off:** ✅ Feature 1 accepted. Date: 27-Nov, 2026 (Mauricio López)
