@@ -12,7 +12,7 @@ test.describe('Feature 0: foundation', () => {
 
   test('shows today in dd-Mmm, yyyy format (F0-7)', async ({ page }) => {
     await page.goto('/projects');
-    await expect(page.locator('.page-head .muted')).toHaveText(/^\d{2}-[A-Z][a-z]{2}, \d{4}$/);
+    await expect(page.locator('.page-head .today')).toHaveText(/^\d{2}-[A-Z][a-z]{2}, \d{4}$/);
   });
 
   test('client-side routes work on reload and unknown pages show "Page not found"', async ({ page }) => {

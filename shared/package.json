@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./format": "./src/format.js"
+    "./format": "./src/format.js",
+    "./projects": "./src/projects.js"
   },
   "scripts": {
     "test": "vitest run"

@@ -40,7 +40,7 @@ describe('unknown API routes (F0-4)', () => {
   });
 
   it('also for other methods', async () => {
-    const res = await request(app).post('/api/projects').send({});
+    const res = await request(app).post('/api/no-such-resource').send({});
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('NOT_FOUND');
   });
